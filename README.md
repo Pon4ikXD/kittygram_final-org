@@ -1,26 +1,32 @@
-#  Как работать с репозиторием финального задания
+# Kittygram
 
-## Что нужно сделать
+Веб-приложение для публикации фотографий котов. React работает через Nginx, API и админка обслуживаются Django через Gunicorn, данные хранятся в PostgreSQL.
 
-Настроить запуск проекта Kittygram в контейнерах и CI/CD с помощью GitHub Actions
+## Локальный запуск
 
-## Как проверить работу с помощью автотестов
-
-В корне репозитория создайте файл tests.yml со следующим содержимым:
-```yaml
-repo_owner: ваш_логин_на_гитхабе
-kittygram_domain: полная ссылка (https://доменное_имя) на ваш проект Kittygram
-taski_domain: полная ссылка (https://доменное_имя) на ваш проект Taski
-dockerhub_username: ваш_логин_на_докерхабе
+```bash
+cp .env.example .env
+docker compose up --build -d
+docker compose ps -a
 ```
 
-Скопируйте содержимое файла `.github/workflows/main.yml` в файл `kittygram_workflow.yml` в корневой директории проекта.
+Приложение доступно на [localhost:9000](http://127.0.0.1:9000/). Контейнер `frontend` копирует сборку в общий том и завершается с кодом 0. Бэкенд применяет миграции и собирает статику при запуске. Для админки создайте пользователя командой `docker compose exec backend python manage.py createsuperuser`.
 
-Для локального запуска тестов создайте виртуальное окружение, установите в него зависимости из backend/requirements.txt и запустите в корневой директории проекта `pytest`.
+Тома `static`, `media` и `pg_data` хранят соответственно статику, загруженные файлы и базу. Команда `docker compose down` останавливает проект с сохранением томов.
 
-## Чек-лист для проверки перед отправкой задания
+## Тестирование
 
-- Проект Taski доступен по доменному имени, указанному в `tests.yml`.
-- Проект Kittygram доступен по доменному имени, указанному в `tests.yml`.
-- Пуш в ветку main запускает тестирование и деплой Kittygram, а после успешного деплоя вам приходит сообщение в телеграм.
-- В корне проекта есть файл `kittygram_workflow.yml`.
+```bash
+docker compose exec backend python manage.py test cats
+cd frontend
+npm ci
+npm test -- --watchAll=false
+```
+
+## GitHub Actions
+
+В переменных GitHub Actions задайте `DOCKERHUB_USERNAME`, в секретах — `DOCKERHUB_TOKEN`, `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
+
+Пуш в `main` запускает линтер и тесты обоих приложений. После успешных проверок workflow публикует три образа с тегами `latest` и SHA коммита, затем отправляет уведомление в Telegram. Корневая копия workflow находится в `kittygram_workflow.yml`.
+
+Локальная конфигурация использует PostgreSQL 16, совместимый с Django 5.2.
